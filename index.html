@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mobile Sheet Pro Offline</title>
+
+<style>
+body{
+font-family:Arial;
+margin:0;
+background:#0f172a;
+color:white;
+}
+
+.topbar{
+position:sticky;
+top:0;
+background:#020617;
+overflow-x:auto;
+white-space:nowrap;
+padding:5px;
+}
+
+.menu{
+display:inline-block;
+margin-right:10px;
+}
+
+.menu button{
+margin:2px;
+padding:6px 10px;
+border:none;
+border-radius:6px;
+cursor:pointer;
+}
+
+#sheet{
+overflow:auto;
+height:70vh;
+background:#111827;
+}
+
+table{
+border-collapse:collapse;
+}
+
+td{
+border:1px solid #374151;
+min-width:90px;
+height:32px;
+padding:3px;
+background:#020617;
+color:white;
+}
+
+td:focus{
+outline:2px solid cyan;
+}
+
+.bottom{
+padding:10px;
+background:#020617;
+}
+
+input, textarea{
+width:100%;
+padding:8px;
+margin-top:5px;
+background:#111827;
+color:white;
+border:1px solid #374151;
+}
+</style>
+</head>
+
+<body>
+
+<div class="topbar" id="menuBar"></div>
+
+<div id="sheet"></div>
+
+<div class="bottom">
+<button onclick="addSheet()">New Sheet</button>
+<button onclick="saveData()">Save</button>
+<button onclick="loadData()">Load</button>
+
+<textarea id="aiBox" placeholder="AI Command (Hindi / English / Odia basic)"></textarea>
+<button onclick="runAI()">Run AI</button>
+</div>
+
+<script>
+
+// ===== SHEET ENGINE =====
+
+let sheets={}
+let currentSheet="Sheet1"
+
+function createSheet(name){
+let data=[]
+for(let r=0;r<50;r++){
+let row=[]
+for(let c=0;c<20;c++) row.push("")
+data.push(row)
+}
+sheets[name]=data
+}
+
+createSheet(currentSheet)
+
+function draw(){
+let data=sheets[currentSheet]
+let html="<table>"
+for(let r=0;r<data.length;r++){
+html+="<tr>"
+for(let c=0;c<data[r].length;c++){
+html+=`<td contenteditable oninput="updateCell(${r},${c},this.innerText)">${data[r][c]}</td>`
+}
+html+="</tr>"
+}
+html+="</table>"
+sheet.innerHTML=html
+}
+
+function updateCell(r,c,val){
+sheets[currentSheet][r][c]=val
+}
+
+draw()
+
+// ===== FORMULA ENGINE =====
+
+function calcFormula(text){
+try{
+if(text.startsWith("=")){
+let f=text.substring(1)
+
+f=f.replace(/SUM\((.*?)\)/gi,(m,a)=>{
+let nums=a.split(",").map(Number)
+return nums.reduce((a,b)=>a+b,0)
+})
+
+f=f.replace(/AVG\((.*?)\)/gi,(m,a)=>{
+let nums=a.split(",").map(Number)
+return nums.reduce((a,b)=>a+b,0)/nums.length
+})
+
+f=f.replace(/MAX\((.*?)\)/gi,(m,a)=>{
+return Math.max(...a.split(",").map(Number))
+})
+
+f=f.replace(/MIN\((.*?)\)/gi,(m,a)=>{
+return Math.min(...a.split(",").map(Number))
+})
+
+return eval(f)
+}
+}catch(e){}
+return text
+}
+
+// Auto formula apply
+setInterval(()=>{
+let data=sheets[currentSheet]
+for(let r=0;r<data.length;r++){
+for(let c=0;c<data[r].length;c++){
+if(typeof data[r][c]=="string" && data[r][c].startsWith("=")){
+data[r][c]=calcFormula(data[r][c])
+}
+}
+}
+draw()
+},2000)
+
+// ===== SAVE LOAD =====
+
+function saveData(){
+localStorage.setItem("mobileSheet",JSON.stringify(sheets))
+alert("Saved Offline")
+}
+
+function loadData(){
+let d=localStorage.getItem("mobileSheet")
+if(d){
+sheets=JSON.parse(d)
+draw()
+}
+}
+
+function addSheet(){
+let name="Sheet"+(Object.keys(sheets).length+1)
+createSheet(name)
+currentSheet=name
+draw()
+}
+
+// ===== MENU + 200 BUTTON =====
+
+let menuBar=document.getElementById("menuBar")
+
+for(let m=1;m<=10;m++){
+let div=document.createElement("div")
+div.className="menu"
+div.innerHTML="<b>Menu"+m+"</b><br>"
+
+for(let b=1;b<=20;b++){
+let btn=document.createElement("button")
+btn.innerText="B"+m+"-"+b
+btn.onclick=()=>alert("Menu "+m+" Button "+b)
+div.appendChild(btn)
+}
+
+menuBar.appendChild(div)
+}
+
+// ===== SIMPLE OFFLINE AI =====
+
+function runAI(){
+let cmd=document.getElementById("aiBox").value.toLowerCase()
+
+if(cmd.includes("sum") || cmd.includes("jod") || cmd.includes("jog")){
+alert("Use Formula: =SUM(1,2,3)")
+}
+
+else if(cmd.includes("average") || cmd.includes("avg")){
+alert("Use Formula: =AVG(10,20,30)")
+}
+
+else if(cmd.includes("max")){
+alert("Use Formula: =MAX(10,20,30)")
+}
+
+else if(cmd.includes("min")){
+alert("Use Formula: =MIN(10,20,30)")
+}
+
+else{
+alert("Offline AI Basic Mode. Premium AI Server Needed.")
+}
+}
+
+</script>
+
+</body>
+  </html>
+  
